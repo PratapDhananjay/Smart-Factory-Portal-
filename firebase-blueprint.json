@@ -1,0 +1,207 @@
+{
+  "entities": {
+    "Company": {
+      "title": "Company",
+      "description": "Independent tenant organization in the multi-tenant manufacturing platform.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "dashboardTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "logoUrl": { "type": "string", "maxLength": 2000 },
+        "address": { "type": "string", "maxLength": 300 },
+        "contactEmail": { "type": "string", "maxLength": 160 },
+        "contactPhone": { "type": "string", "maxLength": 40 },
+        "currency": { "type": "string", "enum": ["USD", "EUR", "GBP", "INR", "JPY", "CAD", "AUD"] },
+        "timeZone": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "plan": { "type": "string", "enum": ["starter", "growth", "enterprise"] },
+        "ownerId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "usesDemoData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "status", "plan", "ownerId", "currency", "timeZone", "createdAt", "updatedAt"]
+    },
+    "Member": {
+      "title": "Member",
+      "description": "Company team member record defining role-based access control and authorized plants.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["company_admin", "manager", "viewer"] },
+        "authorizedPlantIds": { "type": "array", "description": "Empty means all plants for admin; max 50 plant IDs." },
+        "canUploadData": { "type": "boolean" },
+        "canExportReports": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "authorizedPlantIds", "canUploadData", "canExportReports", "status", "joinedAt", "updatedAt"]
+    },
+    "Plant": {
+      "title": "Plant",
+      "description": "Manufacturing plant location belonging to a company.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "code": { "type": "string", "maxLength": 24 },
+        "address": { "type": "string", "maxLength": 300 },
+        "city": { "type": "string", "maxLength": 80 },
+        "country": { "type": "string", "maxLength": 80 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "managerName": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "name", "lat", "lng", "createdAt", "updatedAt"]
+    },
+    "ProductionRecord": {
+      "title": "ProductionRecord",
+      "description": "Individual manufacturing order record isolated by company.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "orderId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "product": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "plant": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "productionDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "maxLength": 10 },
+        "month": { "type": "string", "enum": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] },
+        "year": { "type": "number" },
+        "quantityProduced": { "type": "number" },
+        "defects": { "type": "number" },
+        "downtimeHours": { "type": "number" },
+        "productionCost": { "type": "number" },
+        "salesRevenue": { "type": "number" },
+        "efficiency": { "type": "number" },
+        "supervisor": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "isDemo": { "type": "boolean" },
+        "importBatchId": { "type": "string", "maxLength": 128 },
+        "createdBy": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "companyId",
+        "orderId",
+        "product",
+        "category",
+        "plant",
+        "productionDate",
+        "month",
+        "year",
+        "quantityProduced",
+        "defects",
+        "downtimeHours",
+        "productionCost",
+        "salesRevenue",
+        "efficiency",
+        "supervisor",
+        "isDemo",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ImportBatch": {
+      "title": "ImportBatch",
+      "description": "Audit log of CSV/XLSX data imports performed by a company.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "recordCount": { "type": "number" },
+        "duplicatesSkipped": { "type": "number" },
+        "invalidRows": { "type": "number" },
+        "status": { "type": "string", "enum": ["completed", "partial"] },
+        "importedBy": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "importedByEmail": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "fileName", "recordCount", "duplicatesSkipped", "invalidRows", "status", "importedBy", "importedByEmail", "createdAt"]
+    },
+    "Invite": {
+      "title": "Invite",
+      "description": "Pending company team invitation created by a company admin.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "role": { "type": "string", "enum": ["company_admin", "manager", "viewer"] },
+        "authorizedPlantIds": { "type": "array" },
+        "canUploadData": { "type": "boolean" },
+        "canExportReports": { "type": "boolean" },
+        "invitedBy": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "revoked"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "email", "role", "authorizedPlantIds", "canUploadData", "canExportReports", "invitedBy", "status", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account metadata and active tenant pointer.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "defaultCompanyId": { "type": "string", "maxLength": 128 },
+        "companyIds": { "type": "array", "description": "Max 20 company IDs belonging to user." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "companyIds", "createdAt", "updatedAt"]
+    },
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "Global platform settings managed exclusively by Super Admins.",
+      "type": "object",
+      "properties": {
+        "allowNewRegistrations": { "type": "boolean" },
+        "defaultPlan": { "type": "string", "enum": ["starter", "growth", "enterprise"] },
+        "supportEmail": { "type": "string", "maxLength": 160 },
+        "maintenanceNotice": { "type": "string", "maxLength": 400 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["allowNewRegistrations", "defaultPlan", "supportEmail", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile mapping user UID to company memberships."
+    },
+    "/companies/{companyId}": {
+      "schema": { "$ref": "#/entities/Company" },
+      "description": "Top-level tenant company configuration and subscription status."
+    },
+    "/companies/{companyId}/members/{uid}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Company member RBAC role and authorized plants."
+    },
+    "/companies/{companyId}/plants/{plantId}": {
+      "schema": { "$ref": "#/entities/Plant" },
+      "description": "Manufacturing plant directory and coordinates per company."
+    },
+    "/companies/{companyId}/productionRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/ProductionRecord" },
+      "description": "Tenant-isolated production order metrics powering all five dashboards."
+    },
+    "/companies/{companyId}/imports/{batchId}": {
+      "schema": { "$ref": "#/entities/ImportBatch" },
+      "description": "Import audit history per company."
+    },
+    "/companies/{companyId}/invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/Invite" },
+      "description": "Pending team invitations scoped to company."
+    },
+    "/platform/settings": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Global platform configuration editable only by super admins."
+    }
+  }
+}

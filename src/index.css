@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-excel-canvas: #cdeaf6;
+  --color-excel-border: #25b3e3;
+  --color-header-top: #046c94;
+  --color-header-mid: #005176;
+  --color-header-bot: #003b58;
+  --color-slicer-active: #045b82;
+  --color-slicer-hover: #0774a5;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: #dcebf2;
+    color: #0e2433;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Signature Excel dashboard header gradient */
+.dashboard-header-gradient {
+  background: linear-gradient(180deg, #0678a3 0%, #01587f 52%, #003d5a 100%);
+}
+
+/* Active chamfered trapezoid tab matching reference screenshots */
+.trapezoid-tab-active {
+  background-color: #cdeaf6;
+  color: #0a2838;
+  clip-path: polygon(14% 0%, 86% 0%, 100% 100%, 0% 100%);
+}
+
+/* Excel slicer button gradients */
+.slicer-btn-selected {
+  background: linear-gradient(180deg, #0c78a6 0%, #045478 100%);
+  color: #ffffff;
+  border: 1px solid #023b56;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.slicer-btn-selected:hover {
+  background: linear-gradient(180deg, #1086b8 0%, #06638d 100%);
+}
+
+.slicer-btn-idle {
+  background: linear-gradient(180deg, #eef7fb 0%, #d8ecf5 100%);
+  color: #164863;
+  border: 1px solid #8ec8e0;
+}
+
+.slicer-btn-idle:hover {
+  background: linear-gradient(180deg, #e1f2fa 0%, #c6e4f2 100%);
+  border-color: #4aaad3;
+}
+
+/* Clean thin cyan scrollbar for right sidebar slicers */
+.slicer-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.slicer-scroll::-webkit-scrollbar-track {
+  background: #eff7fa;
+  border-radius: 3px;
+}
+.slicer-scroll::-webkit-scrollbar-thumb {
+  background: #84a2b3;
+  border-radius: 3px;
+}
+.slicer-scroll::-webkit-scrollbar-thumb:hover {
+  background: #5c7d91;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}

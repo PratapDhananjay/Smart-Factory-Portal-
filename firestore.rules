@@ -1,0 +1,340 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isSuperAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'pratapmedicalagancy24x7@gmail.com' ||
+        exists(/databases/$(database)/documents/superAdmins/$(request.auth.uid))
+      );
+    }
+
+    function memberPath(companyId, uid) {
+      return /databases/$(database)/documents/companies/$(companyId)/members/$(uid);
+    }
+
+    function isCompanyMember(companyId) {
+      return isSignedIn() && exists(memberPath(companyId, request.auth.uid)) &&
+        get(memberPath(companyId, request.auth.uid)).data.status == 'active';
+    }
+
+    function getMemberRole(companyId) {
+      return get(memberPath(companyId, request.auth.uid)).data.role;
+    }
+
+    function isCompanyAdmin(companyId) {
+      return isCompanyMember(companyId) && getMemberRole(companyId) == 'company_admin';
+    }
+
+    function isCompanyUploader(companyId) {
+      return isCompanyMember(companyId) && (
+        getMemberRole(companyId) == 'company_admin' ||
+        (getMemberRole(companyId) == 'manager' && get(memberPath(companyId, request.auth.uid)).data.canUploadData == true)
+      );
+    }
+
+    function isCompanyActive(companyId) {
+      return get(/databases/$(database)/documents/companies/$(companyId)).data.status == 'active';
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'companyIds', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'defaultCompanyId', 'companyIds', 'createdAt', 'updatedAt'])
+        && data.uid == uid
+        && isValidString(data.email, 3, 160)
+        && isValidString(data.displayName, 1, 120)
+        && (!('defaultCompanyId' in data) || (data.defaultCompanyId is string && data.defaultCompanyId.size() <= 128))
+        && data.companyIds is list && data.companyIds.size() <= 20
+        && (data.companyIds.size() == 0 || data.companyIds[0] is string)
+        && isValidString(data.createdAt, 10, 40)
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    function isValidCompany(data) {
+      return data.keys().hasAll(['name', 'status', 'plan', 'ownerId', 'currency', 'timeZone', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'dashboardTitle', 'logoUrl', 'address', 'contactEmail', 'contactPhone', 'currency', 'timeZone', 'status', 'plan', 'ownerId', 'usesDemoData', 'createdAt', 'updatedAt'])
+        && isValidString(data.name, 1, 120)
+        && (!('dashboardTitle' in data) || isValidString(data.dashboardTitle, 1, 120))
+        && (!('logoUrl' in data) || isValidString(data.logoUrl, 0, 2000))
+        && (!('address' in data) || isValidString(data.address, 0, 300))
+        && (!('contactEmail' in data) || isValidString(data.contactEmail, 0, 160))
+        && (!('contactPhone' in data) || isValidString(data.contactPhone, 0, 40))
+        && data.currency in ['USD', 'EUR', 'GBP', 'INR', 'JPY', 'CAD', 'AUD']
+        && isValidString(data.timeZone, 1, 80)
+        && data.status in ['active', 'suspended']
+        && data.plan in ['starter', 'growth', 'enterprise']
+        && isValidId(data.ownerId)
+        && (!('usesDemoData' in data) || data.usesDemoData is bool)
+        && isValidString(data.createdAt, 10, 40)
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    function isValidMember(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'authorizedPlantIds', 'canUploadData', 'canExportReports', 'status', 'joinedAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'authorizedPlantIds', 'canUploadData', 'canExportReports', 'status', 'joinedAt', 'updatedAt'])
+        && data.uid == uid
+        && isValidString(data.email, 3, 160)
+        && isValidString(data.displayName, 1, 120)
+        && data.role in ['company_admin', 'manager', 'viewer']
+        && data.authorizedPlantIds is list && data.authorizedPlantIds.size() <= 50
+        && (data.authorizedPlantIds.size() == 0 || data.authorizedPlantIds[0] is string)
+        && data.canUploadData is bool
+        && data.canExportReports is bool
+        && data.status in ['active', 'suspended']
+        && isValidString(data.joinedAt, 10, 40)
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    function isValidPlant(data, companyId) {
+      return data.keys().hasAll(['companyId', 'name', 'lat', 'lng', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['companyId', 'name', 'code', 'address', 'city', 'country', 'lat', 'lng', 'managerName', 'createdAt', 'updatedAt'])
+        && data.companyId == companyId
+        && isValidString(data.name, 1, 100)
+        && (!('code' in data) || isValidString(data.code, 0, 24))
+        && (!('address' in data) || isValidString(data.address, 0, 300))
+        && (!('city' in data) || isValidString(data.city, 0, 80))
+        && (!('country' in data) || isValidString(data.country, 0, 80))
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && (!('managerName' in data) || isValidString(data.managerName, 0, 100))
+        && isValidString(data.createdAt, 10, 40)
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    function isValidProductionRecord(data, companyId) {
+      return data.keys().hasAll([
+          'companyId', 'orderId', 'product', 'category', 'plant', 'productionDate',
+          'month', 'year', 'quantityProduced', 'defects', 'downtimeHours',
+          'productionCost', 'salesRevenue', 'efficiency', 'supervisor',
+          'isDemo', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'companyId', 'orderId', 'product', 'category', 'plant', 'productionDate',
+          'month', 'year', 'quantityProduced', 'defects', 'downtimeHours',
+          'productionCost', 'salesRevenue', 'efficiency', 'supervisor',
+          'isDemo', 'importBatchId', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.companyId == companyId
+        && isValidString(data.orderId, 1, 64)
+        && isValidString(data.product, 1, 100)
+        && isValidString(data.category, 1, 80)
+        && isValidString(data.plant, 1, 100)
+        && isValidString(data.productionDate, 10, 10)
+        && data.productionDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.month in ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+        && data.year is number && data.year >= 2000 && data.year <= 2100
+        && data.quantityProduced is number && data.quantityProduced >= 0
+        && data.defects is number && data.defects >= 0
+        && data.downtimeHours is number && data.downtimeHours >= 0
+        && data.productionCost is number && data.productionCost >= 0
+        && data.salesRevenue is number && data.salesRevenue >= 0
+        && data.efficiency is number && data.efficiency >= 0 && data.efficiency <= 100
+        && isValidString(data.supervisor, 1, 100)
+        && data.isDemo is bool
+        && (!('importBatchId' in data) || isValidString(data.importBatchId, 0, 128))
+        && isValidId(data.createdBy)
+        && isValidString(data.createdAt, 10, 40)
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    function isValidImportBatch(data, companyId) {
+      return data.keys().hasAll(['companyId', 'fileName', 'recordCount', 'duplicatesSkipped', 'invalidRows', 'status', 'importedBy', 'importedByEmail', 'createdAt'])
+        && data.keys().hasOnly(['companyId', 'fileName', 'recordCount', 'duplicatesSkipped', 'invalidRows', 'status', 'importedBy', 'importedByEmail', 'createdAt'])
+        && data.companyId == companyId
+        && isValidString(data.fileName, 1, 200)
+        && data.recordCount is number && data.recordCount >= 0
+        && data.duplicatesSkipped is number && data.duplicatesSkipped >= 0
+        && data.invalidRows is number && data.invalidRows >= 0
+        && data.status in ['completed', 'partial']
+        && isValidId(data.importedBy)
+        && isValidString(data.importedByEmail, 3, 160)
+        && isValidString(data.createdAt, 10, 40);
+    }
+
+    function isValidInvite(data, companyId) {
+      return data.keys().hasAll(['companyId', 'email', 'role', 'authorizedPlantIds', 'canUploadData', 'canExportReports', 'invitedBy', 'status', 'createdAt'])
+        && data.keys().hasOnly(['companyId', 'email', 'role', 'authorizedPlantIds', 'canUploadData', 'canExportReports', 'invitedBy', 'status', 'createdAt'])
+        && data.companyId == companyId
+        && isValidString(data.email, 3, 160)
+        && data.role in ['company_admin', 'manager', 'viewer']
+        && data.authorizedPlantIds is list && data.authorizedPlantIds.size() <= 50
+        && data.canUploadData is bool
+        && data.canExportReports is bool
+        && isValidId(data.invitedBy)
+        && data.status in ['pending', 'accepted', 'revoked']
+        && isValidString(data.createdAt, 10, 40);
+    }
+
+    function isValidPlatformSettings(data) {
+      return data.keys().hasAll(['allowNewRegistrations', 'defaultPlan', 'supportEmail', 'updatedAt'])
+        && data.keys().hasOnly(['allowNewRegistrations', 'defaultPlan', 'supportEmail', 'maintenanceNotice', 'updatedAt'])
+        && data.allowNewRegistrations is bool
+        && data.defaultPlan in ['starter', 'growth', 'enterprise']
+        && isValidString(data.supportEmail, 3, 160)
+        && (!('maintenanceNotice' in data) || isValidString(data.maintenanceNotice, 0, 400))
+        && isValidString(data.updatedAt, 10, 40);
+    }
+
+    // Super admin lookup collection (read-only from client)
+    match /superAdmins/{uid} {
+      allow get: if isOwner(uid) && isValidId(uid);
+      allow list, create, update, delete: if false;
+    }
+
+    // Startup connection check document
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Platform settings (super admins write, authenticated read)
+    match /platform/settings {
+      allow get: if isSignedIn();
+      allow create, update: if isSuperAdmin() && isValidPlatformSettings(incoming());
+      allow delete, list: if false;
+    }
+
+    // Private user profiles (PII strictly isolated to owner or super admin)
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(uid) && isOwner(uid) && isValidUserProfile(incoming(), uid);
+      allow update: if isValidId(uid) && isOwner(uid) && isValidUserProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'defaultCompanyId', 'companyIds', 'updatedAt']);
+      allow delete: if isSuperAdmin() && isValidId(uid);
+    }
+
+    // Tenant company root
+    match /companies/{companyId} {
+      allow get: if isValidId(companyId) && (isCompanyMember(companyId) || isSuperAdmin());
+      allow list: if isSuperAdmin() || (isSignedIn() && resource.data.ownerId == request.auth.uid);
+      allow create: if isValidId(companyId) && isSignedIn() && isValidCompany(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'active';
+      allow update: if isValidId(companyId) && isValidCompany(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && (
+          (isSuperAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'plan', 'updatedAt'])) ||
+          (isCompanyAdmin(companyId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'dashboardTitle', 'logoUrl', 'address', 'contactEmail', 'contactPhone',
+            'currency', 'timeZone', 'usesDemoData', 'updatedAt'
+          ]))
+        );
+      allow delete: if isSuperAdmin() && isValidId(companyId);
+
+      // Members subcollection (RBAC source of truth)
+      match /members/{uid} {
+        allow get: if isValidId(companyId) && isValidId(uid) && (isOwner(uid) || isCompanyMember(companyId) || isSuperAdmin());
+        allow list: if isCompanyMember(companyId) || isSuperAdmin();
+        allow create: if isValidId(companyId) && isValidId(uid) && isSignedIn() && isValidMember(incoming(), uid) && (
+          // First owner bootstrapping their own company_admin membership atomically on company creation
+          (isOwner(uid) && incoming().role == 'company_admin' && incoming().status == 'active'
+            && getAfter(/databases/$(database)/documents/companies/$(companyId)).data.ownerId == request.auth.uid) ||
+          isCompanyAdmin(companyId) ||
+          isSuperAdmin()
+        );
+        allow update: if isValidId(companyId) && isValidId(uid) && isValidMember(incoming(), uid)
+          && incoming().uid == existing().uid
+          && incoming().joinedAt == existing().joinedAt
+          && (isCompanyAdmin(companyId) || isSuperAdmin())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'authorizedPlantIds', 'canUploadData', 'canExportReports', 'status', 'updatedAt']);
+        allow delete: if isValidId(companyId) && isValidId(uid) && (isCompanyAdmin(companyId) || isSuperAdmin()) && uid != request.auth.uid;
+      }
+
+      // Plants subcollection
+      match /plants/{plantId} {
+        allow get: if isValidId(companyId) && isValidId(plantId) && (isCompanyMember(companyId) || isSuperAdmin());
+        allow list: if resource.data.companyId == companyId && (isCompanyMember(companyId) || isSuperAdmin());
+        allow create: if isValidId(companyId) && isValidId(plantId) && isValidPlant(incoming(), companyId)
+          && (isCompanyAdmin(companyId) || isSuperAdmin()) && isCompanyActive(companyId);
+        allow update: if isValidId(companyId) && isValidId(plantId) && isValidPlant(incoming(), companyId)
+          && incoming().companyId == existing().companyId
+          && incoming().createdAt == existing().createdAt
+          && (isCompanyAdmin(companyId) || isSuperAdmin()) && isCompanyActive(companyId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'code', 'address', 'city', 'country', 'lat', 'lng', 'managerName', 'updatedAt']);
+        allow delete: if isValidId(companyId) && isValidId(plantId) && (isCompanyAdmin(companyId) || isSuperAdmin()) && isCompanyActive(companyId);
+      }
+
+      // Production Records subcollection
+      match /productionRecords/{recordId} {
+        allow get: if isValidId(companyId) && isValidId(recordId) && (isCompanyMember(companyId) || isSuperAdmin());
+        allow list: if resource.data.companyId == companyId && (isCompanyMember(companyId) || isSuperAdmin());
+        allow create: if isValidId(companyId) && isValidId(recordId) && isValidProductionRecord(incoming(), companyId)
+          && incoming().createdBy == request.auth.uid
+          && (isCompanyUploader(companyId) || isSuperAdmin()) && isCompanyActive(companyId);
+        allow update: if isValidId(companyId) && isValidId(recordId) && isValidProductionRecord(incoming(), companyId)
+          && incoming().companyId == existing().companyId
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && (isCompanyUploader(companyId) || isSuperAdmin()) && isCompanyActive(companyId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'orderId', 'product', 'category', 'plant', 'productionDate', 'month', 'year',
+            'quantityProduced', 'defects', 'downtimeHours', 'productionCost', 'salesRevenue',
+            'efficiency', 'supervisor', 'isDemo', 'updatedAt'
+          ]);
+        allow delete: if isValidId(companyId) && isValidId(recordId)
+          && (isCompanyAdmin(companyId) || isSuperAdmin()) && isCompanyActive(companyId);
+      }
+
+      // Import History subcollection
+      match /imports/{batchId} {
+        allow get: if isValidId(companyId) && isValidId(batchId) && (isCompanyMember(companyId) || isSuperAdmin());
+        allow list: if resource.data.companyId == companyId && (isCompanyMember(companyId) || isSuperAdmin());
+        allow create: if isValidId(companyId) && isValidId(batchId) && isValidImportBatch(incoming(), companyId)
+          && incoming().importedBy == request.auth.uid
+          && (isCompanyUploader(companyId) || isSuperAdmin()) && isCompanyActive(companyId);
+        allow update, delete: if false;
+      }
+
+      // Team Invitations subcollection
+      match /invites/{inviteId} {
+        allow get: if isValidId(companyId) && isValidId(inviteId) && (isCompanyAdmin(companyId) || isSuperAdmin());
+        allow list: if resource.data.companyId == companyId && (isCompanyAdmin(companyId) || isSuperAdmin());
+        allow create: if isValidId(companyId) && isValidId(inviteId) && isValidInvite(incoming(), companyId)
+          && incoming().invitedBy == request.auth.uid
+          && (isCompanyAdmin(companyId) || isSuperAdmin()) && isCompanyActive(companyId);
+        allow update: if isValidId(companyId) && isValidId(inviteId) && isValidInvite(incoming(), companyId)
+          && incoming().companyId == existing().companyId
+          && incoming().invitedBy == existing().invitedBy
+          && incoming().createdAt == existing().createdAt
+          && (isCompanyAdmin(companyId) || isSuperAdmin())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'role', 'authorizedPlantIds', 'canUploadData', 'canExportReports']);
+        allow delete: if isValidId(companyId) && isValidId(inviteId) && (isCompanyAdmin(companyId) || isSuperAdmin());
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "FactoryPulse Multi-Tenant Manufacturing Dashboard",
+  "description": "Multi-tenant manufacturing factory analytics dashboard with production, quality, cost, revenue, efficiency, and downtime reporting, Excel/CSV import, interactive plant mapping, and role-based access control.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
